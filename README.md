@@ -96,3 +96,57 @@ Here are the 4 standard execution examples from the ITBA assignment:
 
 3. **XOR Scrambling**:
    The 48-bit Java-equivalent LCG is utilized to generate a stream $R$ of $m$ bytes. We apply a **byte-wise XOR** ($P'_i = P_i \oplus R_i$) to scramble the pixel sequence before polynomial evaluation. XOR is symmetric, secure, and preserves perfectly exact values upon reversing.
+
+---
+
+## Reproducing the Paris Experiment
+
+This section documents how to distribute and recover a secret grayscale BMP image (e.g., a photo of Paris) using the provided 8 carrier images in `test/`.
+
+### Prerequisites
+
+- A grayscale 8bpp BMP secret image, e.g., `Paris.bmp`, with the **same resolution** as the carrier images in `test/` (required for $k = 8$).
+- The 8 carrier images already present in `test/`: `Albertssd.bmp`, `Alfredssd.bmp`, `Audreyssd.bmp`, `Evassd.bmp`, `Facundossd.bmp`, `Gustavossd.bmp`, `Jamesssd.bmp`, `Marilynssd.bmp`.
+- A compiled `visualSSS` binary (`make`).
+
+### Step 1 — Distribute
+
+Split `Paris.bmp` into 8 shadows, embedding each shadow steganographically (LSB, 1-bit) into the carrier images inside `test/`:
+
+```bash
+./visualSSS -d -secret Paris.bmp -k 8 -dir test
+```
+
+Expected output:
+```
+Successfully distributed secret into 8 shadows in 'test'.
+```
+
+The 8 carrier BMPs in `test/` are **modified in-place** — their LSBs now carry the shadow data, and their BMP reserved header fields store the permutation seed and shadow index.
+
+### Step 2 — Recover
+
+Reconstruct the secret image from all 8 shadows:
+
+```bash
+./visualSSS -r -secret output.bmp -k 8 -dir test
+```
+
+Expected output:
+```
+Successfully recovered secret image 'output.bmp' from 8 shadows.
+```
+
+The recovered image is written to `output.bmp` in the current directory.
+
+### Step 3 — Verify
+
+Compare `output.bmp` with the original `Paris.bmp`:
+
+```bash
+cmp Paris.bmp output.bmp && echo "Identical" || echo "Differences found"
+```
+
+After applying the pixel-screening fix described below, this should report **Identical**.
+
+---

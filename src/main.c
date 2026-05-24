@@ -401,7 +401,13 @@ int main(int argc, char **argv) {
 
         recover_image_from_shadows(secret_data, secret_data_len, k, shadow_nums, shadow_buffers, shadow_len);
 
-        unpermute_pixels(secret_data, secret_data_len, seed_val);
+        /* Use the true pixel count (m_secret for k==8, secret_data_len for k!=8)
+           so the XOR stream length matches exactly what was used during distribution.
+           secret_data_len may be padded up to the next multiple of k, so using it
+           here would advance the LCG further than distribution did, corrupting the
+           last partial block's real pixels after un-XOR. */
+        int unpermute_len = (k == 8) ? m_secret : secret_data_len;
+        unpermute_pixels(secret_data, unpermute_len, seed_val);
 
         uint8_t *recovered_pixels = NULL;
         int recovered_pixel_size = 0;

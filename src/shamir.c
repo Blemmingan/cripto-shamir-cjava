@@ -51,7 +51,7 @@ void poly_mult_x_minus_c(int *coeff, int degree, int c) {
     }
 }
 
-void split_image_to_shadows(const uint8_t *secret_pixels, int m, int k, int n, uint8_t **shadow_buffers, int num_blocks) {
+void split_image_to_shadows(uint8_t *secret_pixels, int m, int k, int n, uint8_t **shadow_buffers, int num_blocks) {
     uint8_t *block = (uint8_t *)malloc(k);
     if (!block) return;
 
@@ -111,6 +111,14 @@ void split_image_to_shadows(const uint8_t *secret_pixels, int m, int k, int n, u
                         x_pow = (x_pow * x) % 257;
                     }
                     shadow_buffers[x - 1][block_idx] = (uint8_t)sum;
+                }
+                /* Write the (possibly adjusted) candidate back into the secret
+                   buffer so that Lagrange recovery produces exactly this value.
+                   Without this, the k-th pixel of every screened block was
+                   recovered as `candidate` while the buffer still held the
+                   original pixel — causing ±1/2 artifacts in the output. */
+                if (candidate != original_val && start + k - 1 < m) {
+                    secret_pixels[start + k - 1] = (uint8_t)candidate;
                 }
                 break;
             }

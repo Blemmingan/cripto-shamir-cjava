@@ -13,7 +13,7 @@ int modDiv(int a, int b);
 
 /* Splits blocks of secret pixels of size m into n shadows of size num_blocks bytes each.
    Applies pixel screening to ensure no shadow value equals 256. */
-void split_image_to_shadows(const uint8_t *secret_pixels, int m, int k, int n, uint8_t **shadow_buffers, int num_blocks);
+void split_image_to_shadows(uint8_t *secret_pixels, int m, int k, int n, uint8_t **shadow_buffers, int num_blocks);
 
 /* Recovers original pixels of size m from k shadow buffers.
    Applies Lagrange interpolation mod 257 to reconstruct the coefficients. */
