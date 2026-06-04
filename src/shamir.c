@@ -51,9 +51,12 @@ void poly_mult_x_minus_c(int *coeff, int degree, int c) {
     }
 }
 
-void split_image_to_shadows(uint8_t *secret_pixels, int m, int k, int n, uint8_t **shadow_buffers, int num_blocks) {
+int split_image_to_shadows(uint8_t *secret_pixels, int m, int k, int n, uint8_t **shadow_buffers, int num_blocks) {
     uint8_t *block = (uint8_t *)malloc(k);
-    if (!block) return;
+    if (!block) {
+        fprintf(stderr, "Error: Falla en la asignacion de memoria.\n");
+        return -1;
+    }
 
     for (int block_idx = 0; block_idx < num_blocks; block_idx++) {
         int start = block_idx * k;
@@ -125,17 +128,19 @@ void split_image_to_shadows(uint8_t *secret_pixels, int m, int k, int n, uint8_t
         }
     }
     free(block);
+    return 0;
 }
 
-void recover_image_from_shadows(uint8_t *recovered_pixels, int m, int k, const int *x_coords, uint8_t **shadow_buffers, int num_blocks) {
+int recover_image_from_shadows(uint8_t *recovered_pixels, int m, int k, const int *x_coords, uint8_t **shadow_buffers, int num_blocks) {
     int *poly_coeff = (int *)malloc(k * sizeof(int));
     int *final_coeff = (int *)malloc(k * sizeof(int));
     uint8_t *shadow_vals = (uint8_t *)malloc(k);
     if (!poly_coeff || !final_coeff || !shadow_vals) {
+        fprintf(stderr, "Error: Falla en la asignacion de memoria.\n");
         if (poly_coeff) free(poly_coeff);
         if (final_coeff) free(final_coeff);
         if (shadow_vals) free(shadow_vals);
-        return;
+        return -1;
     }
 
     for (int block_idx = 0; block_idx < num_blocks; block_idx++) {
@@ -182,4 +187,5 @@ void recover_image_from_shadows(uint8_t *recovered_pixels, int m, int k, const i
     free(poly_coeff);
     free(final_coeff);
     free(shadow_vals);
+    return 0;
 }

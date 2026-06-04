@@ -1,14 +1,14 @@
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <dirent.h>
-#include <sys/stat.h>
-#include <time.h>
-#include <unistd.h>
 #include "bmp.h"
 #include "permutation.h"
 #include "shamir.h"
 #include "steg.h"
+#include <dirent.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <time.h>
+#include <unistd.h>
 
 void print_usage(void) {
     printf("Usage:\n");
@@ -18,7 +18,8 @@ void print_usage(void) {
 
 int is_bmp_file(const char *filename) {
     int len = strlen(filename);
-    if (len < 4) return 0;
+    if (len < 4)
+        return 0;
     const char *ext = filename + len - 4;
     return (strcasecmp(ext, ".bmp") == 0);
 }
@@ -68,7 +69,14 @@ int main(int argc, char **argv) {
         return EXIT_FAILURE;
     }
 
-    int k = atoi(argv[5]);
+    char *k_endptr;
+    long k_val = strtol(argv[5], &k_endptr, 10);
+    if (*k_endptr != '\0' || argv[5][0] == '\0') {
+        fprintf(stderr, "Error: Invalid number format for -k.\n");
+        print_usage();
+        return EXIT_FAILURE;
+    }
+    int k = (int)k_val;
     if (k < 2 || k > 10) {
         fprintf(stderr, "Error: k must be between 2 and 10.\n");
         print_usage();
@@ -86,7 +94,14 @@ int main(int argc, char **argv) {
                 print_usage();
                 return EXIT_FAILURE;
             }
-            n = atoi(argv[arg_idx + 1]);
+            char *n_endptr;
+            long n_val = strtol(argv[arg_idx + 1], &n_endptr, 10);
+            if (*n_endptr != '\0' || argv[arg_idx + 1][0] == '\0') {
+                fprintf(stderr, "Error: Invalid number format for -n.\n");
+                print_usage();
+                return EXIT_FAILURE;
+            }
+            n = (int)n_val;
             arg_idx += 2;
         } else if (strcmp(argv[arg_idx], "-dir") == 0) {
             if (arg_idx + 1 >= argc) {
@@ -113,7 +128,7 @@ int main(int argc, char **argv) {
         int m = secret_img->pixelSize;
         int num_blocks;
         int shadow_len;
-        
+
         if (k == 8) {
             num_blocks = (m + 7) / 8;
             shadow_len = num_blocks;
@@ -131,6 +146,12 @@ int main(int argc, char **argv) {
         }
 
         char **carrier_paths = (char **)malloc(256 * sizeof(char *));
+        if (!carrier_paths) {
+            fprintf(stderr, "Error: Falla en la asignacion de memoria.\n");
+            closedir(dir);
+            free_bmp(secret_img);
+            return EXIT_FAILURE;
+        }
         int carrier_count = 0;
 
         struct dirent *entry;
@@ -138,7 +159,7 @@ int main(int argc, char **argv) {
             if (is_bmp_file(entry->d_name)) {
                 char full_path[1024];
                 snprintf(full_path, sizeof(full_path), "%s/%s", dir_path, entry->d_name);
-                
+
                 BMPImage *carrier = read_bmp(full_path);
                 if (carrier) {
                     int valid = 0;
@@ -156,7 +177,8 @@ int main(int argc, char **argv) {
                     if (valid) {
                         carrier_paths[carrier_count] = strdup(full_path);
                         carrier_count++;
-                        if (carrier_count >= 256) break;
+                        if (carrier_count >= 256)
+                            break;
                     }
                 }
             }
@@ -169,7 +191,8 @@ int main(int argc, char **argv) {
 
         if (n < k) {
             fprintf(stderr, "Error: n (%d) cannot be less than k (%d).\n", n, k);
-            for (int i = 0; i < carrier_count; i++) free(carrier_paths[i]);
+            for (int i = 0; i < carrier_count; i++)
+                free(carrier_paths[i]);
             free(carrier_paths);
             free_bmp(secret_img);
             return EXIT_FAILURE;
@@ -177,7 +200,8 @@ int main(int argc, char **argv) {
 
         if (carrier_count < n) {
             fprintf(stderr, "Error: Found only %d valid carriers in '%s', but n=%d is required.\n", carrier_count, dir_path, n);
-            for (int i = 0; i < carrier_count; i++) free(carrier_paths[i]);
+            for (int i = 0; i < carrier_count; i++)
+                free(carrier_paths[i]);
             free(carrier_paths);
             free_bmp(secret_img);
             return EXIT_FAILURE;
@@ -209,8 +233,9 @@ int main(int argc, char **argv) {
         }
 
         if (!secret_data) {
-            fprintf(stderr, "Error: Out of memory.\n");
-            for (int i = 0; i < carrier_count; i++) free(carrier_paths[i]);
+            fprintf(stderr, "Error: Falla en la asignacion de memoria.\n");
+            for (int i = 0; i < carrier_count; i++)
+                free(carrier_paths[i]);
             free(carrier_paths);
             free_bmp(secret_img);
             return EXIT_FAILURE;
@@ -220,19 +245,37 @@ int main(int argc, char **argv) {
         if (shadow_buffers) {
             for (int i = 0; i < n; i++) {
                 shadow_buffers[i] = (uint8_t *)malloc(shadow_len);
+                if (!shadow_buffers[i]) {
+                    for (int j = 0; j < i; j++)
+                        free(shadow_buffers[j]);
+                    free(shadow_buffers);
+                    shadow_buffers = NULL;
+                    break;
+                }
             }
         }
 
         if (!shadow_buffers) {
-            fprintf(stderr, "Error: Out of memory.\n");
+            fprintf(stderr, "Error: Falla en la asignacion de memoria.\n");
             free(secret_data);
-            for (int i = 0; i < carrier_count; i++) free(carrier_paths[i]);
+            for (int i = 0; i < carrier_count; i++)
+                free(carrier_paths[i]);
             free(carrier_paths);
             free_bmp(secret_img);
             return EXIT_FAILURE;
         }
 
-        split_image_to_shadows(secret_data, secret_data_len, k, n, shadow_buffers, num_blocks);
+        if (split_image_to_shadows(secret_data, secret_data_len, k, n, shadow_buffers, num_blocks) < 0) {
+            for (int i = 0; i < n; i++)
+                free(shadow_buffers[i]);
+            free(shadow_buffers);
+            free(secret_data);
+            for (int i = 0; i < carrier_count; i++)
+                free(carrier_paths[i]);
+            free(carrier_paths);
+            free_bmp(secret_img);
+            return EXIT_FAILURE;
+        }
 
         for (int i = 0; i < n; i++) {
             BMPImage *carrier = read_bmp(carrier_paths[i]);
@@ -261,7 +304,8 @@ int main(int argc, char **argv) {
         }
         free(shadow_buffers);
         free(secret_data);
-        for (int i = 0; i < carrier_count; i++) free(carrier_paths[i]);
+        for (int i = 0; i < carrier_count; i++)
+            free(carrier_paths[i]);
         free(carrier_paths);
         free_bmp(secret_img);
 
@@ -275,6 +319,16 @@ int main(int argc, char **argv) {
 
         char **shadow_paths = (char **)malloc(256 * sizeof(char *));
         int *shadow_nums = (int *)malloc(256 * sizeof(int));
+        if (!shadow_paths || !shadow_nums) {
+            fprintf(stderr, "Error: Falla en la asignacion de memoria.\n");
+            if (shadow_paths)
+                free(shadow_paths);
+            if (shadow_nums)
+                free(shadow_nums);
+            closedir(dir);
+            return EXIT_FAILURE;
+        }
+
         int shadow_count = 0;
 
         struct dirent *entry;
@@ -282,7 +336,7 @@ int main(int argc, char **argv) {
             if (is_bmp_file(entry->d_name)) {
                 char full_path[1024];
                 snprintf(full_path, sizeof(full_path), "%s/%s", dir_path, entry->d_name);
-                
+
                 BMPImage *img = read_bmp(full_path);
                 if (img) {
                     int sh_num = img->header.bfReserved2;
@@ -312,7 +366,8 @@ int main(int argc, char **argv) {
 
         if (shadow_count < k) {
             fprintf(stderr, "Error: Found only %d valid shadows in '%s', but k=%d is required.\n", shadow_count, dir_path, k);
-            for (int i = 0; i < shadow_count; i++) free(shadow_paths[i]);
+            for (int i = 0; i < shadow_count; i++)
+                free(shadow_paths[i]);
             free(shadow_paths);
             free(shadow_nums);
             return EXIT_FAILURE;
@@ -336,7 +391,8 @@ int main(int argc, char **argv) {
         BMPImage *first_shadow = read_bmp(shadow_paths[0]);
         if (!first_shadow) {
             fprintf(stderr, "Error: Could not read shadow '%s'.\n", shadow_paths[0]);
-            for (int i = 0; i < shadow_count; i++) free(shadow_paths[i]);
+            for (int i = 0; i < shadow_count; i++)
+                free(shadow_paths[i]);
             free(shadow_paths);
             free(shadow_nums);
             return EXIT_FAILURE;
@@ -362,9 +418,25 @@ int main(int argc, char **argv) {
         if (shadow_buffers) {
             for (int i = 0; i < k; i++) {
                 shadow_buffers[i] = (uint8_t *)malloc(shadow_len);
+                if (!shadow_buffers[i]) {
+                    for (int j = 0; j < i; j++)
+                        free(shadow_buffers[j]);
+                    free(shadow_buffers);
+                    shadow_buffers = NULL;
+                    break;
+                }
+
                 BMPImage *shadow_img = read_bmp(shadow_paths[i]);
                 if (!shadow_img) {
                     fprintf(stderr, "Error: Could not read shadow '%s'.\n", shadow_paths[i]);
+                    for (int j = 0; j <= i; j++)
+                        free(shadow_buffers[j]);
+                    free(shadow_buffers);
+                    free_bmp(first_shadow);
+                    for (int j = 0; j < shadow_count; j++)
+                        free(shadow_paths[j]);
+                    free(shadow_paths);
+                    free(shadow_nums);
                     return EXIT_FAILURE;
                 }
 
@@ -378,9 +450,10 @@ int main(int argc, char **argv) {
         }
 
         if (!shadow_buffers) {
-            fprintf(stderr, "Error: Out of memory.\n");
+            fprintf(stderr, "Error: Falla en la asignacion de memoria.\n");
             free_bmp(first_shadow);
-            for (int i = 0; i < shadow_count; i++) free(shadow_paths[i]);
+            for (int i = 0; i < shadow_count; i++)
+                free(shadow_paths[i]);
             free(shadow_paths);
             free(shadow_nums);
             return EXIT_FAILURE;
@@ -389,17 +462,30 @@ int main(int argc, char **argv) {
         int secret_data_len = shadow_len * k;
         uint8_t *secret_data = (uint8_t *)malloc(secret_data_len);
         if (!secret_data) {
-            fprintf(stderr, "Error: Out of memory.\n");
+            fprintf(stderr, "Error: Falla en la asignacion de memoria.\n");
             free_bmp(first_shadow);
-            for (int i = 0; i < k; i++) free(shadow_buffers[i]);
+            for (int i = 0; i < k; i++)
+                free(shadow_buffers[i]);
             free(shadow_buffers);
-            for (int i = 0; i < shadow_count; i++) free(shadow_paths[i]);
+            for (int i = 0; i < shadow_count; i++)
+                free(shadow_paths[i]);
             free(shadow_paths);
             free(shadow_nums);
             return EXIT_FAILURE;
         }
 
-        recover_image_from_shadows(secret_data, secret_data_len, k, shadow_nums, shadow_buffers, shadow_len);
+        if (recover_image_from_shadows(secret_data, secret_data_len, k, shadow_nums, shadow_buffers, shadow_len) < 0) {
+            free(secret_data);
+            free_bmp(first_shadow);
+            for (int i = 0; i < k; i++)
+                free(shadow_buffers[i]);
+            free(shadow_buffers);
+            for (int i = 0; i < shadow_count; i++)
+                free(shadow_paths[i]);
+            free(shadow_paths);
+            free(shadow_nums);
+            return EXIT_FAILURE;
+        }
 
         /* Use the true pixel count (m_secret for k==8, secret_data_len for k!=8)
            so the XOR stream length matches exactly what was used during distribution.
@@ -434,12 +520,14 @@ int main(int argc, char **argv) {
         }
 
         if (!recovered_pixels) {
-            fprintf(stderr, "Error: Out of memory.\n");
+            fprintf(stderr, "Error: Falla en la asignacion de memoria.\n");
             free(secret_data);
             free_bmp(first_shadow);
-            for (int i = 0; i < k; i++) free(shadow_buffers[i]);
+            for (int i = 0; i < k; i++)
+                free(shadow_buffers[i]);
             free(shadow_buffers);
-            for (int i = 0; i < shadow_count; i++) free(shadow_paths[i]);
+            for (int i = 0; i < shadow_count; i++)
+                free(shadow_paths[i]);
             free(shadow_paths);
             free(shadow_nums);
             return EXIT_FAILURE;
@@ -451,9 +539,11 @@ int main(int argc, char **argv) {
             free(recovered_pixels);
             free(secret_data);
             free_bmp(first_shadow);
-            for (int i = 0; i < k; i++) free(shadow_buffers[i]);
+            for (int i = 0; i < k; i++)
+                free(shadow_buffers[i]);
             free(shadow_buffers);
-            for (int i = 0; i < shadow_count; i++) free(shadow_paths[i]);
+            for (int i = 0; i < shadow_count; i++)
+                free(shadow_paths[i]);
             free(shadow_paths);
             free(shadow_nums);
             return EXIT_FAILURE;
@@ -463,7 +553,7 @@ int main(int argc, char **argv) {
         output_img->infoHeader.biHeight = h_secret;
         output_img->width = w_secret;
         output_img->height = h_secret;
-        
+
         int rowSize = ((w_secret + 3) / 4) * 4;
         output_img->pixelSize = rowSize * h_secret;
         output_img->infoHeader.biSizeImage = output_img->pixelSize;
@@ -480,9 +570,11 @@ int main(int argc, char **argv) {
             free_bmp(output_img);
             free(secret_data);
             free_bmp(first_shadow);
-            for (int i = 0; i < k; i++) free(shadow_buffers[i]);
+            for (int i = 0; i < k; i++)
+                free(shadow_buffers[i]);
             free(shadow_buffers);
-            for (int i = 0; i < shadow_count; i++) free(shadow_paths[i]);
+            for (int i = 0; i < shadow_count; i++)
+                free(shadow_paths[i]);
             free(shadow_paths);
             free(shadow_nums);
             return EXIT_FAILURE;
@@ -497,7 +589,8 @@ int main(int argc, char **argv) {
             free(shadow_buffers[i]);
         }
         free(shadow_buffers);
-        for (int i = 0; i < shadow_count; i++) free(shadow_paths[i]);
+        for (int i = 0; i < shadow_count; i++)
+            free(shadow_paths[i]);
         free(shadow_paths);
         free(shadow_nums);
     }

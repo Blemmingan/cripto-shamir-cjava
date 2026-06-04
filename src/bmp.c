@@ -11,6 +11,7 @@ BMPImage *read_bmp(const char *filename) {
 
     BMPImage *img = (BMPImage *)malloc(sizeof(BMPImage));
     if (!img) {
+        fprintf(stderr, "Error: Falla en la asignacion de memoria.\n");
         fclose(f);
         return NULL;
     }
@@ -48,6 +49,7 @@ BMPImage *read_bmp(const char *filename) {
     if (img->paletteSize > 0) {
         img->palette = (uint8_t *)malloc(img->paletteSize);
         if (!img->palette) {
+            fprintf(stderr, "Error: Falla en la asignacion de memoria.\n");
             fclose(f);
             free(img);
             return NULL;
@@ -72,8 +74,10 @@ BMPImage *read_bmp(const char *filename) {
     img->pixelSize = file_size - img->header.bfOffBits;
     img->pixels = (uint8_t *)malloc(img->pixelSize);
     if (!img->pixels) {
+        fprintf(stderr, "Error: Falla en la asignacion de memoria.\n");
         fclose(f);
-        if (img->palette) free(img->palette);
+        if (img->palette)
+            free(img->palette);
         free(img);
         return NULL;
     }
@@ -81,7 +85,8 @@ BMPImage *read_bmp(const char *filename) {
     if (fread(img->pixels, 1, img->pixelSize, f) != img->pixelSize) {
         fclose(f);
         free(img->pixels);
-        if (img->palette) free(img->palette);
+        if (img->palette)
+            free(img->palette);
         free(img);
         return NULL;
     }
@@ -118,10 +123,13 @@ int write_bmp(const char *filename, const BMPImage *img) {
     if (current_offset < (long)img->header.bfOffBits) {
         long padding_needed = (long)img->header.bfOffBits - current_offset;
         uint8_t *pad = (uint8_t *)calloc(padding_needed, 1);
-        if (pad) {
-            fwrite(pad, 1, padding_needed, f);
-            free(pad);
+        if (!pad) {
+            fprintf(stderr, "Error: Falla en la asignacion de memoria.\n");
+            fclose(f);
+            return -1;
         }
+        fwrite(pad, 1, padding_needed, f);
+        free(pad);
     }
 
     if (fwrite(img->pixels, 1, img->pixelSize, f) != img->pixelSize) {
@@ -135,20 +143,26 @@ int write_bmp(const char *filename, const BMPImage *img) {
 
 void free_bmp(BMPImage *img) {
     if (img) {
-        if (img->palette) free(img->palette);
-        if (img->pixels) free(img->pixels);
+        if (img->palette)
+            free(img->palette);
+        if (img->pixels)
+            free(img->pixels);
         free(img);
     }
 }
 
 BMPImage *copy_bmp_structure(const BMPImage *src) {
     BMPImage *dst = (BMPImage *)malloc(sizeof(BMPImage));
-    if (!dst) return NULL;
+    if (!dst) {
+        fprintf(stderr, "Error: Falla en la asignacion de memoria.\n");
+        return NULL;
+    }
     memcpy(dst, src, sizeof(BMPImage));
 
     if (src->paletteSize > 0 && src->palette) {
         dst->palette = (uint8_t *)malloc(src->paletteSize);
         if (!dst->palette) {
+            fprintf(stderr, "Error: Falla en la asignacion de memoria.\n");
             free(dst);
             return NULL;
         }
@@ -159,7 +173,9 @@ BMPImage *copy_bmp_structure(const BMPImage *src) {
 
     dst->pixels = (uint8_t *)malloc(src->pixelSize);
     if (!dst->pixels) {
-        if (dst->palette) free(dst->palette);
+        fprintf(stderr, "Error: Falla en la asignacion de memoria.\n");
+        if (dst->palette)
+            free(dst->palette);
         free(dst);
         return NULL;
     }
