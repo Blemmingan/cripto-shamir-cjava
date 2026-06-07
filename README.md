@@ -47,22 +47,22 @@ make clean
 
 Here are the 4 standard execution examples:
 
-1. **Ocultar la imagen "clave.bmp", en un esquema (2, 4) buscando imágenes en el directorio "varias"**:
+1. **Hide the image "clave.bmp", in a (2, 4) scheme searching for images in the "varias" directory**:
    ```bash
    ./visualSSS -d -secret clave.bmp -k 2 -n 4 -dir varias
    ```
 
-2. **Ocultar la imagen "clave.bmp", en un esquema que use k = 3 buscando imágenes en el directorio actual**:
+2. **Hide the image "clave.bmp", in a scheme that uses k = 3 searching for images in the current directory**:
    ```bash
    ./visualSSS -d -secret clave.bmp -k 3
    ```
 
-3. **Recuperar la imagen "secreta.bmp", en un esquema (2, 4) buscando imágenes en el directorio "varias"**:
+3. **Recover the image "secreta.bmp", in a (2, 4) scheme searching for images in the "varias" directory**:
    ```bash
    ./visualSSS -r -secret secreta.bmp -k 2 -n 4 -dir varias
    ```
 
-4. **Recuperar la imagen "secreta.bmp", en un esquema que use k = 3 buscando imágenes en el directorio actual**:
+4. **Recover the image "secreta.bmp", in a scheme that uses k = 3 searching for images in the current directory**:
    ```bash
    ./visualSSS -r -secret secreta.bmp -k 3
    ```
